@@ -1,0 +1,43 @@
+services:
+  db:
+    image: mysql:8.0
+    # Native-password auth avoids the caching_sha2 public-key handshake over
+    # plaintext on first connect. utf8mb4 for full Unicode support.
+    command: >-
+      --default-authentication-plugin=mysql_native_password
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: eduflow
+      MYSQL_USER: eduflow
+      MYSQL_PASSWORD: eduflow
+      MYSQL_ROOT_PASSWORD: rootpassword
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ueduflow", "-peduflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://eduflow:eduflow@db:3306/eduflow
+      NODE_ENV: production
+      PORT: "3000"
+      # CHANGE THIS in a real deployment.
+      LOCAL_AUTH_SECRET: change-me-to-a-long-random-string
+      DB_MODE: default
+      AUTO_MIGRATE: "true"
+      AUTO_SEED: "true"
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  db_data:
